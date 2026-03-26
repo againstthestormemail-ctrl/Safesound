@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SRL — Stabilized Robotic Limb Simulation System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500&display=swap');
+
+  :root {
+    --bg0: #050A0E;
+    --bg1: #090F14;
+    --bg2: #0D1820;
+    --bg3: #111F2C;
+    --bg4: #162535;
+    --green: #00FF88;
+    --green-dim: #00994D;
+    --green-dark: #003322;
+    --amber: #FFB800;
+    --amber-dim: #886200;
+    --red: #FF3B3B;
+    --red-dim: #881515;
+    --blue: #0090FF;
+    --blue-dim: #004480;
+    --cyan: #00D4FF;
+    --white: #E8F4F8;
+    --muted: #4A6A7A;
+    --border: #1A3040;
+    --border-bright: #245070;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-display: 'Orbitron', sans-serif;
+    --font-body: 'Inter', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg0);
+    color: var(--white);
+    font-family: var(--font-body);
+    font-size: 13px;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ─── HEADER ─────────────────────────── */
+  #header {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 8px 20px;
+    background: var(--bg1);
+    border-bottom: 1px solid var(--border-bright);
+    flex-shrink: 0;
+  }
+
+  .sys-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--green);
+    letter-spacing: 2px;
+  }
+
+  .sys-subtitle {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .header-status {
+    display: flex;
+    gap: 20px;
+    margin-left: auto;
+    align-items: center;
+  }
+
+  .status-pill {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+    border: 1px solid currentColor;
+  }
+
+  .status-pill.active { color: var(--green); }
+  .status-pill.warn { color: var(--amber); }
+  .status-pill.inactive { color: var(--muted); }
+
+  .btn-run {
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 6px 20px;
+    background: var(--green-dark);
+    color: var(--green);
+    border: 1px solid var(--green-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-run:hover { background: var(--green-dim); color: #000; }
+  .btn-run.running { background: var(--red-dim); color: var(--red); border-color: var(--red); }
+  .btn-run.running:hover { background: var(--red); color: #000; }
+
+  /* ─── MAIN LAYOUT ─────────────────────── */
+  #main {
+    display: grid;
+    grid-template-columns: 240px 1fr 220px;
+    grid-template-rows: 1fr;
+    gap: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ─── PANELS ─────────────────────────── */
+  .panel {
+    background: var(--bg1);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-bright) transparent;
+  }
+
+  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+
+  .panel-section {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+  }
+
+  .section-label {
+    font-family: var(--font-display);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  /* ─── CONTROLS ─────────────────────────── */
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    gap: 8px;
+  }
+
+  .ctrl-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    flex-shrink: 0;
+    min-width: 80px;
+  }
+
+  .ctrl-value {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--green);
+    min-width: 40px;
+    text-align: right;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--border-bright);
+    outline: none;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 10px;
+    height: 14px;
+    background: var(--green);
+    border: none;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  select {
+    background: var(--bg3);
+    color: var(--green);
+    border: 1px solid var(--border-bright);
+    padding: 3px 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    width: 100%;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .toggle {
+    position: relative;
+    width: 32px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  .toggle input { opacity: 0; width: 0; height: 0; }
+
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--border-bright);
+    transition: 0.2s;
+    border-radius: 0;
+  }
+
+  .toggle input:checked + .toggle-track { background: var(--green-dim); }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    background: var(--muted);
+    transition: 0.2s;
+  }
+
+  .toggle input:checked ~ .toggle-thumb {
+    left: 18px;
+    background: var(--green);
+  }
+
+  /* ─── CENTER CANVAS AREA ─────────────────── */
+  #center {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg0);
+    overflow: hidden;
+  }
+
+  #canvas-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* ─── BOTTOM METRICS BAR ─────────────────── */
+  #metrics-bar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    border-top: 1px solid var(--border-bright);
+    background: var(--bg1);
+    flex-shrink: 0;
+  }
+
+  .metric-cell {
+    padding: 8px 12px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .metric-cell:last-child { border-right: none; }
+
+  .metric-name {
+    font-family: var(--font-mono);
+    font-size: 8px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .metric-value {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--green);
+    transition: color 0.3s;
+  }
+
+  .metric-value.warn { color: var(--amber); }
+  .metric-value.alert { color: var(--red); }
+
+  .metric-unit {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--muted);
+  }
+
+  /* ─── RIGHT PANEL SPECIFICS ─────────────────── */
+  .gate-indicator {
+    width: 100%;
+    height: 8px;
+    background: var(--border);
+    margin-bottom: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .gate-fill {
+    height: 100%;
+    background: var(--green);
+    transition: width 0.05s linear;
+  }
+
+  .gate-fill.warn { background: var(--amber); }
+  .gate-fill.alert { background: var(--red); }
+
+  .log-entry {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 2px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 6px;
+  }
+
+  .log-time { color: var(--muted); flex-shrink: 0; }
+  .log-msg.fire { color: var(--amber); }
+  .log-msg.gate { color: var(--green); }
+  .log-msg.jolt { color: var(--red); }
+  .log-msg.track { color: var(--cyan); }
+
+  .srl-node {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .srl-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .srl-info { flex: 1; }
+  .srl-name { font-family: var(--font-display); font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+  .srl-status { font-family: var(--font-mono); font-size: 9px; color: var(--muted); }
+
+  .prob-bar-wrap { margin-bottom: 6px; }
+  .prob-bar-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 2px;
+  }
+
+  .prob-bar-track {
+    height: 6px;
+    background: var(--border);
+    position: relative;
+  }
+
+  .prob-bar-fill {
+    height: 100%;
+    background: var(--green-dim);
+    transition: width 0.3s ease;
+  }
+
+  /* ─── MINI ARM DIAGRAM ─────────────────── */
+  #arm-canvas { display: block; width: 100%; }
+
+  /* ─── SCROLLBAR ─────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); }
+
+  /* ─── GATE FLASH ─────────────────────── */
+  @keyframes gateFlash {
+    0% { opacity: 1; }
+    50% { opacity: 0.2; }
+    100% { opacity: 1; }
+  }
+
+  .gate-flash { animation: gateFlash 0.1s ease; }
+
+  /* ─── RANGE INDICATOR ─────────────────── */
+  .range-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--cyan);
+    padding: 2px 6px;
+    border: 1px solid var(--blue-dim);
+    background: rgba(0, 144, 255, 0.05);
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<div id="header">
+  <div>
+    <div class="sys-title">SRL-ALPHA // SIMULATION SYSTEM</div>
+    <div class="sys-subtitle">STABILIZED ROBOTIC LIMB — CANOPY INTEGRATION</div>
+  </div>
+
+  <div class="header-status">
+    <span class="status-pill active" id="sys-status">SYSTEM READY</span>
+    <span class="status-pill inactive" id="gate-status">GATE: IDLE</span>
+    <span class="status-pill warn" id="track-status">TRACK: ACQUIRING</span>
+    <span class="range-badge" id="range-badge">RANGE: —</span>
+    <button class="btn-run" id="btn-run" onclick="toggleRun()">▶ RUN SIMULATION</button>
+  </div>
+</div>
+
+<!-- ═══════════════════ MAIN ═══════════════════ -->
+<div id="main">
+
+  <!-- ─── LEFT CONFIG PANEL ─── -->
+  <div class="panel" id="left-panel">
+
+    <div class="panel-section">
+      <div class="section-label">Environment</div>
+
+      <div class="ctrl-row">
+        <span class="ctrl-label">Platform</span>
+        <select id="sel-platform" onchange="updateConfig()">
+          <option value="vehicle_offroad">Vehicle — Offroad</option>
+          <option value="vehicle_highway">Vehicle — Highway</option>
+          <option value="aerostat">Aerostat — Wind</option>
+          <option value="helicopter">Helicopter</option>
+          <option value="static">Static (Bench)</option>
+        </select>
+      </div>
+
+      <div class="ctrl-row">
+        <span class="ctrl-label">Vib. intensity</span>
+        <span class="ctrl-value" id="vib-val">0.08</span>
+      </div>
+      <input type="range" id="sl-vib" min="0" max="100" value="40"
+        oninput="updateSlider('vib','sl-vib','vib-val', v => (v/100*0.2).toFixed(3))">
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Jolt rate/min</span>
+        <span class="ctrl-value" id="jolt-val">3.5</span>
+      </div>
+      <input type="range" id="sl-jolt" min="0" max="100" value="35"
+        oninput="updateSlider('jolt','sl-jolt','jolt-val', v => (v/10).toFixed(1))">
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Jolt peak (g)</span>
+        <span class="ctrl-value" id="jolt-g-val">8.0</span>
+      </div>
+      <input type="range" id="sl-jolt-g" min="5" max="100" value="32"
+        oninput="updateSlider('jolt-g','sl-jolt-g','jolt-g-val', v => (v/4).toFixed(1))">
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Target Model</div>
+
+      <div class="ctrl-row">
+        <span class="ctrl-label">Speed (m/s)</span>
+        <span class="ctrl-value" id="spd-val">22</span>
+      </div>
+      <input type="range" id="sl-spd" min="2" max="80" value="22"
+        oninput="updateSlider('spd','sl-spd','spd-val', v => parseInt(v))">
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Max accel (m/s²)</span>
+        <span class="ctrl-value" id="acc-val">15</span>
+      </div>
+      <input type="range" id="sl-acc" min="1" max="40" value="15"
+        oninput="updateSlider('acc','sl-acc','acc-val', v => parseInt(v))">
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Range (m)</span>
+        <span class="ctrl-value" id="rng-val">400</span>
+      </div>
+      <input type="range" id="sl-rng" min="50" max="1000" value="400" step="50"
+        oninput="updateSlider('rng','sl-rng','rng-val', v => parseInt(v))">
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Target type</span>
+        <select id="sel-target" onchange="updateConfig()">
+          <option value="drone_small">Drone — Small (0.28m²)</option>
+          <option value="drone_medium">Drone — Medium (0.8m²)</option>
+          <option value="shahed">Shahed-class (4.5m²)</option>
+          <option value="cheetah">Cheetah (0.4m²)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">SRL Configuration</div>
+
+      <div class="ctrl-row">
+        <span class="ctrl-label">Payload class</span>
+        <select id="sel-payload" onchange="updateConfig()">
+          <option value="light">A — Light (5-30kg)</option>
+          <option value="mid" selected>B — Balanced (15-80kg)</option>
+          <option value="heavy">C — Heavy (80-180kg)</option>
+        </select>
+      </div>
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Arm DOF</span>
+        <span class="ctrl-value" id="dof-val">7</span>
+      </div>
+      <input type="range" id="sl-dof" min="2" max="8" value="7" step="1"
+        oninput="updateSlider('dof','sl-dof','dof-val', v => parseInt(v))">
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Gear type</span>
+        <select id="sel-gear" onchange="updateConfig()">
+          <option value="cycloidal">Cycloidal (RV)</option>
+          <option value="harmonic">Harmonic Drive</option>
+          <option value="qdd">QDD (~8:1)</option>
+          <option value="direct">Direct Drive</option>
+        </select>
+      </div>
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Gear ratio</span>
+        <span class="ctrl-value" id="gear-val">80:1</span>
+      </div>
+      <input type="range" id="sl-gear" min="1" max="120" value="80"
+        oninput="updateSlider('gear','sl-gear','gear-val', v => parseInt(v)+':1')">
+
+      <div style="margin-top:10px">
+        <div class="toggle-row">
+          <span class="ctrl-label">FSM Stage D</span>
+          <label class="toggle">
+            <input type="checkbox" id="tog-fsm" checked onchange="updateConfig()">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span class="ctrl-label">Dual encoders</span>
+          <label class="toggle">
+            <input type="checkbox" id="tog-enc" checked onchange="updateConfig()">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span class="ctrl-label">Base IMU FF</span>
+          <label class="toggle">
+            <input type="checkbox" id="tog-imu" checked onchange="updateConfig()">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Multi-SRL / Innovation</div>
+
+      <div class="ctrl-row">
+        <span class="ctrl-label">SRL count</span>
+        <span class="ctrl-value" id="nsrl-val">1</span>
+      </div>
+      <input type="range" id="sl-nsrl" min="1" max="4" value="1" step="1"
+        oninput="updateSlider('nsrl','sl-nsrl','nsrl-val', v => parseInt(v))">
+
+      <div class="toggle-row" style="margin-top:8px">
+        <span class="ctrl-label">Prob. branching</span>
+        <label class="toggle">
+          <input type="checkbox" id="tog-branch" onchange="updateConfig()">
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <span class="ctrl-label">Predictive gate</span>
+        <label class="toggle">
+          <input type="checkbox" id="tog-pred" checked onchange="updateConfig()">
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <span class="ctrl-label">Desperation mode</span>
+        <label class="toggle">
+          <input type="checkbox" id="tog-desp" onchange="updateConfig()">
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+
+      <div class="ctrl-row" style="margin-top:8px">
+        <span class="ctrl-label">Gate threshold</span>
+        <span class="ctrl-value" id="thresh-val">50%</span>
+      </div>
+      <input type="range" id="sl-thresh" min="20" max="90" value="50"
+        oninput="updateSlider('thresh','sl-thresh','thresh-val', v => parseInt(v)+'%')">
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Arm Diagram</div>
+      <canvas id="arm-canvas" height="140"></canvas>
+    </div>
+  </div>
+
+  <!-- ─── CENTER CANVAS ─── -->
+  <div id="center">
+    <div id="canvas-container">
+      <canvas id="main-canvas"></canvas>
+    </div>
+
+    <div id="metrics-bar">
+      <div class="metric-cell">
+        <span class="metric-name">LOS Jitter RMS</span>
+        <span class="metric-value" id="m-jitter">—</span>
+        <span class="metric-unit">µrad</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-name">CEP @ Range</span>
+        <span class="metric-value" id="m-cep">—</span>
+        <span class="metric-unit">meters</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-name">Track Error</span>
+        <span class="metric-value" id="m-track">—</span>
+        <span class="metric-unit">px frame error</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-name">Gate Windows</span>
+        <span class="metric-value" id="m-gates">—</span>
+        <span class="metric-unit">per minute</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-name">P(hit) / burst</span>
+        <span class="metric-value" id="m-phit">—</span>
+        <span class="metric-unit">3-round</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-name">Platform Reject</span>
+        <span class="metric-value" id="m-atten">—</span>
+        <span class="metric-unit">dB effective</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── RIGHT METRICS PANEL ─── -->
+  <div class="panel" id="right-panel">
+
+    <div class="panel-section">
+      <div class="section-label">Gate Quality</div>
+      <div class="gate-indicator">
+        <div class="gate-fill" id="gate-fill" style="width:0%"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+        <span style="font-family:var(--font-mono);font-size:9px;color:var(--muted)">QUALITY</span>
+        <span style="font-family:var(--font-mono);font-size:9px;color:var(--green)" id="gate-pct">0%</span>
+      </div>
+
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>STAB. RESIDUAL</span><span id="pb-stab">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="pb-stab-fill" style="width:0%"></div></div>
+      </div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>TRACK CONF.</span><span id="pb-track">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="pb-track-fill" style="width:0%;background:var(--cyan)"></div></div>
+      </div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>PRED. HORIZON</span><span id="pb-pred">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="pb-pred-fill" style="width:0%;background:var(--amber)"></div></div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">SRL Node Status</div>
+      <div id="srl-nodes"></div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Platform Motion</div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>BASE ACCEL</span><span id="pf-base">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="pf-base-fill" style="width:0%;background:var(--red)"></div></div>
+      </div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>STAGE A OUT</span><span id="pf-a">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="pf-a-fill" style="width:0%;background:var(--amber)"></div></div>
+      </div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>STAGE B OUT</span><span id="pf-b">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="pf-b-fill" style="width:0%;background:var(--green-dim)"></div></div>
+      </div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>STAGE C OUT</span><span id="pf-c">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="pf-c-fill" style="width:0%;background:var(--green)"></div></div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Innovation Status</div>
+      <div style="font-family:var(--font-mono);font-size:9px;color:var(--muted);margin-bottom:8px" id="innov-status">
+        — Probability branching: OFF<br>
+        — Predictive gate: OFF<br>
+        — Desperation mode: OFF
+      </div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>BRANCH P1</span><span id="br-p1">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="br-p1-fill" style="width:0%;background:var(--green)"></div></div>
+      </div>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label"><span>BRANCH P2</span><span id="br-p2">—</span></div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" id="br-p2-fill" style="width:0%;background:var(--blue)"></div></div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Event Log</div>
+      <div id="event-log" style="max-height:180px;overflow-y:auto"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// SIMULATION ENGINE
+// ═══════════════════════════════════════════════════════
+
+const SIM = {
+  running: false,
+  t: 0,
+  dt: 1/60,
+  rafId: null,
+  lastGateCheck: 0,
+  gatesThisMinute: 0,
+  gateHistory: [],
+  jitterHistory: [],
+  fireCount: 0,
+  hitCount: 0,
+  sinceLastLog: 0,
+};
+
+// Config state
+const CFG = {
+  platform: 'vehicle_offroad',
+  vib: 0.08,
+  joltRate: 3.5,
+  joltG: 8.0,
+  targetSpeed: 22,
+  targetAccel: 15,
+  range: 400,
+  targetType: 'drone_small',
+  payload: 'mid',
+  dof: 7,
+  gear: 'cycloidal',
+  gearRatio: 80,
+  fsmEnabled: true,
+  dualEnc: true,
+  imuFF: true,
+  nSRL: 1,
+  probBranch: false,
+  predictGate: true,
+  desperation: false,
+  gateThresh: 50,
+};
+
+// Platform vibration profiles
+const PLATFORM_PROFILES = {
+  vehicle_offroad: { freqs:[1.8,4.2,11.0], amps:[2.1,0.8,0.15], jolt:8, joltRate:3.5 },
+  vehicle_highway: { freqs:[2.5,8.0,18.0], amps:[0.8,0.3,0.05], jolt:3, joltRate:0.8 },
+  aerostat:        { freqs:[0.15,0.4,1.2],  amps:[6.0,2.0,0.5],  jolt:1, joltRate:0.2 },
+  helicopter:      { freqs:[4.0,12.0,24.0], amps:[1.2,0.6,0.2],  jolt:5, joltRate:2.0 },
+  static:          { freqs:[0.1],            amps:[0.01],          jolt:0, joltRate:0  },
+};
+
+// Target cross sections (m²)
+const TARGET_CS = {
+  drone_small: { frontal:0.05, top:0.28, label:'Small Drone' },
+  drone_medium:{ frontal:0.12, top:0.80, label:'Medium Drone' },
+  shahed:      { frontal:0.40, top:4.50, label:'Shahed-class' },
+  cheetah:     { frontal:0.40, top:0.40, label:'Cheetah' },
+};
+
+// ─── DYNAMIC STATE ───
+const STATE = {
+  // Platform base motion
+  baseAz: 0, baseEl: 0,
+  baseVelAz: 0, baseVelEl: 0,
+  joltActive: false,
+  joltTimer: 0,
+  nextJolt: 5.0,
+
+  // Target
+  targetX: 0, targetY: 0,
+  targetVx: 0, targetVy: 0,
+  targetAx: 0, targetAy: 0,
+  singerCorr: 0,
+  nextManeuver: 2.0,
+
+  // Kalman filter state
+  kfX: 0, kfY: 0, kfVx: 0, kfVy: 0,
+  kfAx: 0, kfAy: 0,
+  kfP: [[10,0,0,0,0,0],[0,10,0,0,0,0],[0,0,5,0,0,0],[0,0,0,5,0,0],[0,0,0,0,2,0],[0,0,0,0,0,2]],
+  kalmanConf: 0.5,
+
+  // Arm/gimbal
+  armAz: 0, armEl: 0,
+  gimbalAz: 0, gimbalEl: 0,
+  fsmAz: 0, fsmEl: 0,
+
+  // Stabilization residuals (angular, deg)
+  residualBase: 0, residualA: 0, residualB: 0, residualC: 0,
+
+  // LOS error
+  losErrorAz: 0, losErrorEl: 0,
+  losErrorRMS: 0,
+  losHistory: [],
+
+  // Gate
+  gateQuality: 0,
+  gateOpen: false,
+  gateDuration: 0,
+  gatePhase: 0,
+
+  // Platform motion phase tracking (for predictive gate)
+  platformPhaseEst: 0,
+  platformAmpEst: 0,
+
+  // Multi-SRL
+  srlNodes: [],
+
+  // Path prediction branches
+  branchP1: 0.55, branchP2: 0.20,
+  branchVec1: { ax:0, ay:0 },
+  branchVec2: { ax:0, ay:0 },
+
+  // Canvas scroll/zoom
+  viewScale: 1,
+  viewOffX: 0, viewOffY: 0,
+
+  // Trail
+  targetTrail: [],
+  srlTrail: [],
+
+  // Fired positions
+  firedShots: [],
+
+  // Impact bursts
+  impacts: [],
+};
+
+// ─── PHYSICS PARAMETERS ───
+const STAGE_A_ATTEN = 0.50;   // 50% attenuation of high-freq
+const STAGE_B_BW = 10;        // Hz, coarse arm bandwidth
+const STAGE_C_BW = 100;       // Hz, fine gimbal bandwidth
+const STAGE_D_BW = 800;       // Hz, FSM bandwidth
+const STAGE_B_TAU = 1/(2*Math.PI*STAGE_B_BW);
+const STAGE_C_TAU = 1/(2*Math.PI*STAGE_C_BW);
+
+// SRL node colors
+const SRL_COLORS = ['#00FF88','#00D4FF','#FFB800','#FF6B6B'];
+
+function updateConfig() {
+  CFG.platform = document.getElementById('sel-platform').value;
+  CFG.gear = document.getElementById('sel-gear').value;
+  CFG.payload = document.getElementById('sel-payload').value;
+  CFG.targetType = document.getElementById('sel-target').value;
+  CFG.fsmEnabled = document.getElementById('tog-fsm').checked;
+  CFG.dualEnc = document.getElementById('tog-enc').checked;
+  CFG.imuFF = document.getElementById('tog-imu').checked;
+  CFG.probBranch = document.getElementById('tog-branch').checked;
+  CFG.predictGate = document.getElementById('tog-pred').checked;
+  CFG.desperation = document.getElementById('tog-desp').checked;
+
+  initSRLNodes();
+  updateInnovStatus();
+}
+
+function updateSlider(key, slid, disp, fmt) {
+  const v = document.getElementById(slid).value;
+  const displayed = fmt(v);
+  document.getElementById(disp).textContent = displayed;
+  // Map to config
+  const num = parseFloat(v);
+  if(key === 'vib') CFG.vib = num/100*0.2;
+  if(key === 'jolt') CFG.joltRate = num/10;
+  if(key === 'jolt-g') CFG.joltG = num/4;
+  if(key === 'spd') CFG.targetSpeed = num;
+  if(key === 'acc') CFG.targetAccel = num;
+  if(key === 'rng') { CFG.range = num; resetTarget(); }
+  if(key === 'dof') CFG.dof = parseInt(num);
+  if(key === 'gear') CFG.gearRatio = parseInt(num);
+  if(key === 'nsrl') { CFG.nSRL = parseInt(num); initSRLNodes(); }
+  if(key === 'thresh') CFG.gateThresh = num;
+}
+
+// ─── INIT ───
+function init() {
+  resetTarget();
+  initSRLNodes();
+  resizeCanvases();
+  window.addEventListener('resize', resizeCanvases);
+  drawArmDiagram();
+}
+
+function resetTarget() {
+  const r = CFG.range;
+  const angle = Math.random() * Math.PI * 2;
+  STATE.targetX = Math.cos(angle) * r * 0.8;
+  STATE.targetY = Math.sin(angle) * r * 0.8;
+  const vAngle = angle + Math.PI + (Math.random()-0.5) * 0.5;
+  STATE.targetVx = Math.cos(vAngle) * CFG.targetSpeed;
+  STATE.targetVy = Math.sin(vAngle) * CFG.targetSpeed;
+  STATE.targetAx = 0; STATE.targetAy = 0;
+  STATE.kfX = STATE.targetX + (Math.random()-0.5)*20;
+  STATE.kfY = STATE.targetY + (Math.random()-0.5)*20;
+  STATE.kfVx = STATE.targetVx; STATE.kfVy = STATE.targetVy;
+  STATE.kfAx = 0; STATE.kfAy = 0;
+  STATE.kalmanConf = 0.3;
+  STATE.targetTrail = [];
+  STATE.srlTrail = [];
+  STATE.firedShots = [];
+  STATE.impacts = [];
+  SIM.t = 0;
+}
+
+function initSRLNodes() {
+  STATE.srlNodes = [];
+  const colors = SRL_COLORS;
+  const configs = [
+    { name:'SRL-1', role:'PRIMARY', config: CFG.payload },
+    { name:'SRL-2', role:'BRANCH-2', config: CFG.payload },
+    { name:'SRL-3', role:'SUPPORT', config: CFG.payload },
+    { name:'SRL-4', role:'RESERVE', config: CFG.payload },
+  ];
+  for(let i=0; i<CFG.nSRL; i++) {
+    STATE.srlNodes.push({
+      ...configs[i],
+      color: colors[i],
+      active: true,
+      gateOpen: false,
+      az: 0, el: 0,
+      residual: 0,
+      fired: false,
+      phit: 0,
+      aimOffsetX: 0, aimOffsetY: 0,
+    });
+  }
+  renderSRLNodes();
+}
+
+function renderSRLNodes() {
+  const el = document.getElementById('srl-nodes');
+  el.innerHTML = STATE.srlNodes.map((n,i) => `
+    <div class="srl-node">
+      <div class="srl-dot" style="background:${n.color}"></div>
+      <div class="srl-info">
+        <div class="srl-name" style="color:${n.color}">${n.name} // ${n.role}</div>
+        <div class="srl-status" id="srl-stat-${i}">INITIALIZING...</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateInnovStatus() {
+  const el = document.getElementById('innov-status');
+  el.innerHTML = `
+    — Prob. branching: <span style="color:${CFG.probBranch?'var(--green)':'var(--muted)'}">${CFG.probBranch?'ACTIVE':'OFF'}</span><br>
+    — Predictive gate: <span style="color:${CFG.predictGate?'var(--cyan)':'var(--muted)'}">${CFG.predictGate?'ACTIVE':'OFF'}</span><br>
+    — Desperation mode: <span style="color:${CFG.desperation?'var(--red)':'var(--muted)'}">${CFG.desperation?'ARMED':'OFF'}</span>
+  `;
+}
+
+// ─── CANVAS RESIZE ───
+function resizeCanvases() {
+  const container = document.getElementById('canvas-container');
+  const canvas = document.getElementById('main-canvas');
+  canvas.width = container.clientWidth;
+  canvas.height = container.clientHeight;
+
+  const armCanvas = document.getElementById('arm-canvas');
+  armCanvas.width = 212;
+  armCanvas.height = 140;
+  drawArmDiagram();
+}
+
+// ─── MAIN SIMULATION STEP ───
+function simStep() {
+  const dt = SIM.dt;
+  SIM.t += dt;
+
+  const prof = PLATFORM_PROFILES[CFG.platform] || PLATFORM_PROFILES.vehicle_offroad;
+
+  // ── 1. PLATFORM BASE MOTION ──
+  let baseDistAz = 0, baseDistEl = 0;
+  for(let i=0; i<prof.freqs.length; i++) {
+    const f = prof.freqs[i];
+    const a = prof.amps[i] * CFG.vib / 0.08 * (i===0?1:0.7);
+    baseDistAz += a * Math.sin(2*Math.PI*f*SIM.t + i*1.2);
+    baseDistEl += a * Math.cos(2*Math.PI*f*SIM.t + i*0.9 + 0.5);
+  }
+
+  // Jolts
+  STATE.nextJolt -= dt;
+  if(STATE.nextJolt <= 0) {
+    const joltMag = CFG.joltG * 0.5;
+    STATE.baseVelAz += (Math.random()-0.5) * joltMag * 0.1;
+    STATE.baseVelEl += (Math.random()-0.5) * joltMag * 0.1;
+    STATE.nextJolt = 60 / (CFG.joltRate + 0.01) + Math.random()*5;
+    if(SIM.t - SIM.sinceLastLog > 0.5) {
+      addLog('jolt', `PLATFORM JOLT +${CFG.joltG.toFixed(1)}g`);
+      SIM.sinceLastLog = SIM.t;
+    }
+  }
+
+  // Damped jolt velocity
+  STATE.baseVelAz *= Math.exp(-dt * 8);
+  STATE.baseVelEl *= Math.exp(-dt * 8);
+  baseDistAz += STATE.baseVelAz;
+  baseDistEl += STATE.baseVelEl;
+
+  STATE.baseAz = baseDistAz;
+  STATE.baseEl = baseDistEl;
+  STATE.residualBase = Math.sqrt(baseDistAz*baseDistAz + baseDistEl*baseDistEl);
+
+  // ── 2. STAGE A: PASSIVE ISOLATION ──
+  // Low-pass below 10-15Hz, 50% attenuation above 20Hz
+  const stageA_factor = 0.35; // overall factor accounting for isolation
+  const stageAAz = baseDistAz * stageA_factor;
+  const stageAEl = baseDistEl * stageA_factor;
+  STATE.residualA = Math.sqrt(stageAAz*stageAAz + stageAEl*stageAEl);
+
+  // ── 3. TARGET MOTION (Singer model) ──
+  // Stochastic acceleration
+  const alpha = 1.0; // maneuver bandwidth
+  STATE.targetAx += (-alpha*STATE.targetAx + Math.sqrt(2*alpha)*CFG.targetAccel*(Math.random()-0.5)*0.3) * dt;
+  STATE.targetAy += (-alpha*STATE.targetAy + Math.sqrt(2*alpha)*CFG.targetAccel*(Math.random()-0.5)*0.3) * dt;
+
+  // Clamp acceleration
+  const aMag = Math.sqrt(STATE.targetAx*STATE.targetAx + STATE.targetAy*STATE.targetAy);
+  if(aMag > CFG.targetAccel) {
+    STATE.targetAx *= CFG.targetAccel/aMag;
+    STATE.targetAy *= CFG.targetAccel/aMag;
+  }
+
+  STATE.targetVx += STATE.targetAx * dt;
+  STATE.targetVy += STATE.targetAy * dt;
+
+  // Clamp speed
+  const vMag = Math.sqrt(STATE.targetVx*STATE.targetVx + STATE.targetVy*STATE.targetVy);
+  if(vMag > CFG.targetSpeed*1.2) {
+    STATE.targetVx *= CFG.targetSpeed*1.2/vMag;
+    STATE.targetVy *= CFG.targetSpeed*1.2/vMag;
+  }
+  // Minimum speed
+  if(vMag < CFG.targetSpeed*0.5) {
+    const boost = CFG.targetSpeed*0.5/Math.max(vMag,0.1);
+    STATE.targetVx *= boost;
+    STATE.targetVy *= boost;
+  }
+
+  STATE.targetX += STATE.targetVx * dt;
+  STATE.targetY += STATE.targetVy * dt;
+
+  // Keep target in range
+  const tDist = Math.sqrt(STATE.targetX*STATE.targetX + STATE.targetY*STATE.targetY);
+  if(tDist > CFG.range * 1.5) {
+    // Steer back toward origin area
+    STATE.targetVx += -STATE.targetX/tDist * CFG.targetSpeed * 0.5 * dt;
+    STATE.targetVy += -STATE.targetY/tDist * CFG.targetSpeed * 0.5 * dt;
+  }
+  if(tDist < CFG.range * 0.15) {
+    STATE.targetVx += STATE.targetX/Math.max(tDist,1) * CFG.targetSpeed * dt;
+    STATE.targetVy += STATE.targetY/Math.max(tDist,1) * CFG.targetSpeed * dt;
+  }
+
+  // Trail
+  if(SIM.t % 0.05 < dt) {
+    STATE.targetTrail.push({x:STATE.targetX, y:STATE.targetY});
+    if(STATE.targetTrail.length > 80) STATE.targetTrail.shift();
+  }
+
+  // ── 4. KALMAN FILTER ──
+  const Q_pos = 0.1, Q_vel = 1.0, Q_acc = CFG.targetAccel*0.3;
+  // Predict
+  STATE.kfX  += STATE.kfVx*dt + 0.5*STATE.kfAx*dt*dt;
+  STATE.kfY  += STATE.kfVy*dt + 0.5*STATE.kfAy*dt*dt;
+  STATE.kfVx += STATE.kfAx*dt;
+  STATE.kfVy += STATE.kfAy*dt;
+  // Singer process noise for acceleration
+  STATE.kfAx *= Math.exp(-alpha*dt);
+  STATE.kfAy *= Math.exp(-alpha*dt);
+
+  // Measurement update (vision tracker, ~120Hz effective)
+  const measNoise = 2.0 + (1-STATE.kalmanConf)*8;
+  const innX = STATE.targetX - STATE.kfX + (Math.random()-0.5)*measNoise;
+  const innY = STATE.targetY - STATE.kfY + (Math.random()-0.5)*measNoise;
+  const K = 0.15 + STATE.kalmanConf*0.05;
+  STATE.kfX += K*innX;
+  STATE.kfY += K*innY;
+  STATE.kfVx += K*0.3*innX/dt;
+  STATE.kfVy += K*0.3*innY/dt;
+  STATE.kfAx += K*0.05*innX/(dt*dt);
+  STATE.kfAy += K*0.05*innY/(dt*dt);
+
+  // Confidence grows with time, drops on maneuver
+  STATE.kalmanConf = Math.min(0.95, STATE.kalmanConf + 0.01*dt - 0.005*aMag/CFG.targetAccel);
+  STATE.kalmanConf = Math.max(0.1, STATE.kalmanConf);
+
+  // ── 5. ARM POINTING (STAGE B — coarse MPC) ──
+  // Target LOS angle from origin
+  const desiredAz = Math.atan2(STATE.kfY, STATE.kfX);
+  const desiredEl = Math.asin(Math.min(1, 0)); // assume flat for simplicity
+
+  // Stage B tracking with bandwidth limitation
+  const stageBErr_az = desiredAz - STATE.armAz;
+  const stageBErr_el = desiredEl - STATE.armEl;
+  STATE.armAz += stageBErr_az * (1 - Math.exp(-dt/STAGE_B_TAU));
+  STATE.armEl += stageBErr_el * (1 - Math.exp(-dt/STAGE_B_TAU));
+
+  // Stage B residual = Stage A disturbance not rejected
+  const stageBResidualAz = stageAAz * 0.15; // 85% rejection at arm bandwidth
+  const stageBResidualEl = stageAEl * 0.15;
+  STATE.residualB = Math.sqrt(stageBResidualAz*stageBResidualAz + stageBResidualEl*stageBResidualEl);
+
+  // ── 6. GIMBAL (STAGE C — fine, rate damping + position) ──
+  const stageC_reject = CFG.imuFF ? 0.95 : 0.80;
+  const stageCResidualAz = stageBResidualAz * (1-stageC_reject);
+  const stageCResidualEl = stageBResidualEl * (1-stageC_reject);
+
+  STATE.gimbalAz += (-(stageBResidualAz - stageCResidualAz)) * dt * 2*Math.PI*STAGE_C_BW;
+  STATE.gimbalEl += (-(stageBResidualEl - stageCResidualEl)) * dt * 2*Math.PI*STAGE_C_BW;
+  STATE.residualC = Math.sqrt(stageCResidualAz*stageCResidualAz + stageCResidualEl*stageCResidualEl);
+
+  // ── 7. FSM (STAGE D) ──
+  let finalResAz = stageCResidualAz;
+  let finalResEl = stageCResidualEl;
+  if(CFG.fsmEnabled) {
+    const fsmReject = 0.90;
+    finalResAz *= (1-fsmReject);
+    finalResEl *= (1-fsmReject);
+  }
+
+  // ── 8. LOS ERROR ──
+  // Convert to angular (rad), then µrad
+  const tDist2 = Math.max(CFG.range, 100);
+  const losErrAng_az = (finalResAz + (STATE.kfX - STATE.targetX)/tDist2) * Math.PI/180;
+  const losErrAng_el = (finalResEl + (STATE.kfY - STATE.targetY)/tDist2) * Math.PI/180;
+  const losErrURad = Math.sqrt(losErrAng_az*losErrAng_az + losErrAng_el*losErrAng_el) * 1e6;
+
+  STATE.losHistory.push(losErrURad);
+  if(STATE.losHistory.length > 120) STATE.losHistory.shift();
+  STATE.losErrorRMS = Math.sqrt(STATE.losHistory.reduce((a,v)=>a+v*v,0)/STATE.losHistory.length);
+
+  // ── 9. CEP COMPUTATION ──
+  // sigma_pos at range from prediction uncertainty
+  const flightTime = CFG.range / 800; // approximate
+  const sigma_v = 1.5;
+  const sigma_a = CFG.targetAccel / Math.sqrt(3);
+  const sigmaPos = Math.sqrt(
+    0.25 +
+    sigma_v*sigma_v*flightTime*flightTime +
+    sigma_a*sigma_a*flightTime*flightTime/3
+  );
+
+  const cs = TARGET_CS[CFG.targetType] || TARGET_CS.drone_small;
+  const crossSect = cs.top; // top-down (CANOPY-A) or bottom-up (soldier)
+  const csRadius = Math.sqrt(crossSect / Math.PI);
+  const phit1 = 1 - Math.exp(-0.5 * (csRadius*csRadius) / (sigmaPos*sigmaPos));
+  const phit3 = 1 - Math.pow(1-phit1, 3); // 3-round burst
+
+  // ── 10. GATE QUALITY ──
+  const stabQuality = Math.max(0, 1 - STATE.residualC / 2.0);
+  const trackQuality = STATE.kalmanConf;
+  const predQuality = CFG.predictGate ? 0.85 : 0.6;
+
+  STATE.gateQuality = stabQuality * trackQuality * predQuality;
+
+  const threshNorm = CFG.desperation ? 0.25 : CFG.gateThresh/100;
+  STATE.gateOpen = STATE.gateQuality > threshNorm;
+
+  if(STATE.gateOpen) STATE.gateDuration += dt;
+  else STATE.gateDuration = 0;
+
+  // Count gate windows per minute
+  SIM.gateHistory.push(STATE.gateOpen);
+  if(SIM.gateHistory.length > 3600) SIM.gateHistory.shift();
+  const recentGates = SIM.gateHistory.slice(-3600).filter(Boolean).length;
+  const gatesPerMin = (recentGates / SIM.gateHistory.length) * 60;
+
+  // ── 11. FIRE DECISION ──
+  if(STATE.gateOpen && STATE.gateDuration > 0.08 && STATE.kalmanConf > 0.4) {
+    if(SIM.t - (SIM.lastGateCheck||0) > 0.5) {
+      SIM.lastGateCheck = SIM.t;
+      SIM.fireCount++;
+
+      // Compute hit
+      const hit = Math.random() < phit3;
+      if(hit) SIM.hitCount++;
+
+      STATE.firedShots.push({
+        x: STATE.targetX + (Math.random()-0.5)*sigmaPos*2,
+        y: STATE.targetY + (Math.random()-0.5)*sigmaPos*2,
+        t: SIM.t,
+        hit,
+      });
+
+      if(hit) {
+        STATE.impacts.push({ x:STATE.targetX, y:STATE.targetY, t:SIM.t, r:0 });
+        addLog('fire', `GATE FIRE — HIT (${(phit3*100).toFixed(1)}%)`);
+      } else {
+        addLog('fire', `GATE FIRE — MISS (${(phit3*100).toFixed(1)}%)`);
+      }
+    }
+  }
+
+  // ── 12. PROBABILITY BRANCHING ──
+  if(CFG.probBranch && CFG.nSRL >= 2) {
+    // Update branch vectors — two highest-probability path directions
+    const heading = Math.atan2(STATE.targetVy, STATE.targetVx);
+    const maneuverRight = heading + Math.PI/3;
+    const maneuverLeft  = heading - Math.PI/4;
+    STATE.branchP1 = 0.50 + Math.sin(SIM.t*0.3)*0.08;
+    STATE.branchP2 = 0.18 + Math.sin(SIM.t*0.2+1)*0.05;
+    STATE.branchVec1 = { ax: Math.cos(heading)*0.8, ay: Math.sin(heading)*0.8 };
+    STATE.branchVec2 = { ax: Math.cos(maneuverRight)*0.8, ay: Math.sin(maneuverRight)*0.8 };
+  }
+
+  // ── 13. MULTI-SRL AIM OFFSETS (quadrature distribution) ──
+  if(STATE.srlNodes.length > 1) {
+    const spread = sigmaPos * 0.82;
+    const numNodes = STATE.srlNodes.length;
+    for(let i=0; i<numNodes; i++) {
+      const n = STATE.srlNodes[i];
+      if(i === 0) {
+        n.aimOffsetX = 0; n.aimOffsetY = 0; // Center
+      } else {
+        const angle = (i-1) * (2*Math.PI/(numNodes-1));
+        n.aimOffsetX = Math.cos(angle) * spread;
+        n.aimOffsetY = Math.sin(angle) * spread;
+      }
+      n.gateOpen = STATE.gateOpen;
+      n.residual = STATE.residualC * (0.9 + Math.random()*0.2);
+      n.phit = phit1;
+    }
+  } else if(STATE.srlNodes.length === 1) {
+    STATE.srlNodes[0].aimOffsetX = 0;
+    STATE.srlNodes[0].aimOffsetY = 0;
+    STATE.srlNodes[0].gateOpen = STATE.gateOpen;
+    STATE.srlNodes[0].residual = STATE.residualC;
+    STATE.srlNodes[0].phit = phit3;
+  }
+
+  // ── 14. UPDATE UI ──
+  updateUI(sigmaPos, phit3, gatesPerMin, stabQuality, trackQuality, predQuality);
+
+  // Expire old shots/impacts
+  STATE.firedShots = STATE.firedShots.filter(s => SIM.t - s.t < 5);
+  STATE.impacts = STATE.impacts.filter(i => SIM.t - i.t < 2);
+  STATE.impacts.forEach(i => i.r += dt*80);
+}
+
+function updateUI(sigmaPos, phit3, gatesPerMin, stabQ, trackQ, predQ) {
+  // Metrics bar
+  const jitterEl = document.getElementById('m-jitter');
+  const jit = STATE.losErrorRMS.toFixed(1);
+  jitterEl.textContent = jit;
+  jitterEl.className = 'metric-value' + (STATE.losErrorRMS > 100 ? ' alert' : STATE.losErrorRMS > 50 ? ' warn' : '');
+
+  const cep = (sigmaPos * 1.1745).toFixed(2);
+  const cepEl = document.getElementById('m-cep');
+  cepEl.textContent = cep;
+  cepEl.className = 'metric-value' + (sigmaPos > 8 ? ' alert' : sigmaPos > 4 ? ' warn' : '');
+
+  const trackErr = ((1-STATE.kalmanConf)*15).toFixed(1);
+  document.getElementById('m-track').textContent = trackErr;
+
+  document.getElementById('m-gates').textContent = gatesPerMin.toFixed(1);
+
+  const phEl = document.getElementById('m-phit');
+  phEl.textContent = (phit3*100).toFixed(1) + '%';
+  phEl.className = 'metric-value' + (phit3 < 0.05 ? ' alert' : phit3 < 0.15 ? ' warn' : '');
+
+  // Effective attenuation
+  const attenDB = Math.max(0, 20*Math.log10(STATE.residualBase / Math.max(STATE.residualC, 0.001)));
+  document.getElementById('m-atten').textContent = attenDB.toFixed(0);
+
+  // Gate quality bar
+  const gq = Math.round(STATE.gateQuality * 100);
+  const gfEl = document.getElementById('gate-fill');
+  gfEl.style.width = gq + '%';
+  gfEl.className = 'gate-fill' + (gq > 70 ? '' : gq > 40 ? ' warn' : ' alert');
+  document.getElementById('gate-pct').textContent = gq + '%';
+
+  // Status pills
+  document.getElementById('gate-status').textContent = STATE.gateOpen ? 'GATE: OPEN' : 'GATE: CLOSED';
+  document.getElementById('gate-status').className = 'status-pill ' + (STATE.gateOpen ? 'active' : 'inactive');
+  document.getElementById('track-status').className = 'status-pill ' + (STATE.kalmanConf > 0.7 ? 'active' : 'warn');
+  document.getElementById('track-status').textContent = 'TRACK: ' + (STATE.kalmanConf > 0.7 ? 'LOCKED' : 'ACQUIRING');
+  document.getElementById('range-badge').textContent = `RANGE: ${CFG.range}m`;
+
+  // Stage bars
+  const b = (v, max) => Math.min(100, v/max*100).toFixed(0) + '%';
+  const rb = STATE.residualBase;
+  document.getElementById('pf-base').textContent = rb.toFixed(2) + '°';
+  document.getElementById('pf-base-fill').style.width = b(rb, 5);
+  document.getElementById('pf-a').textContent = STATE.residualA.toFixed(3) + '°';
+  document.getElementById('pf-a-fill').style.width = b(STATE.residualA, 3);
+  document.getElementById('pf-b').textContent = STATE.residualB.toFixed(3) + '°';
+  document.getElementById('pf-b-fill').style.width = b(STATE.residualB, 1);
+  document.getElementById('pf-c').textContent = (STATE.residualC*1000).toFixed(1) + ' mdeg';
+  document.getElementById('pf-c-fill').style.width = b(STATE.residualC*1000, 100);
+
+  // Gate quality bars
+  document.getElementById('pb-stab').textContent = (stabQ*100).toFixed(0) + '%';
+  document.getElementById('pb-stab-fill').style.width = (stabQ*100) + '%';
+  document.getElementById('pb-track').textContent = (trackQ*100).toFixed(0) + '%';
+  document.getElementById('pb-track-fill').style.width = (trackQ*100) + '%';
+  document.getElementById('pb-pred').textContent = (predQ*100).toFixed(0) + '%';
+  document.getElementById('pb-pred-fill').style.width = (predQ*100) + '%';
+
+  // Branch bars
+  if(CFG.probBranch) {
+    document.getElementById('br-p1').textContent = (STATE.branchP1*100).toFixed(0) + '%';
+    document.getElementById('br-p1-fill').style.width = (STATE.branchP1*100) + '%';
+    document.getElementById('br-p2').textContent = (STATE.branchP2*100).toFixed(0) + '%';
+    document.getElementById('br-p2-fill').style.width = (STATE.branchP2*100) + '%';
+  }
+
+  // SRL node statuses
+  STATE.srlNodes.forEach((n, i) => {
+    const el = document.getElementById('srl-stat-' + i);
+    if(el) {
+      const status = n.gateOpen ? 'GATE OPEN | P(hit): ' + (n.phit*100).toFixed(1)+'%' : 'TRACKING | RESIDUAL: '+(n.residual*1000).toFixed(1)+'mdeg';
+      el.textContent = status;
+      el.style.color = n.gateOpen ? 'var(--green)' : 'var(--muted)';
+    }
+  });
+
+  // Innovation status refresh
+  updateInnovStatus();
+}
+
+// ─── DRAW MAIN CANVAS ───
+function drawMain() {
+  const canvas = document.getElementById('main-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#050A0E';
+  ctx.fillRect(0,0,W,H);
+
+  // Scale: pixels per meter
+  const scale = Math.min(W, H) * 0.35 / CFG.range;
+
+  function wx(x) { return cx + x * scale; }
+  function wy(y) { return cy - y * scale; }
+
+  // ─── GRID ───
+  ctx.strokeStyle = '#0D1820';
+  ctx.lineWidth = 1;
+  const gridStep = CFG.range / 4;
+  for(let x = -CFG.range*1.5; x <= CFG.range*1.5; x += gridStep) {
+    ctx.beginPath();
+    ctx.moveTo(wx(x), 0);
+    ctx.lineTo(wx(x), H);
+    ctx.stroke();
+  }
+  for(let y = -CFG.range*1.5; y <= CFG.range*1.5; y += gridStep) {
+    ctx.beginPath();
+    ctx.moveTo(0, wy(y));
+    ctx.lineTo(W, wy(y));
+    ctx.stroke();
+  }
+
+  // ─── RANGE RINGS ───
+  const rings = [0.25, 0.5, 0.75, 1.0, 1.25];
+  rings.forEach(r => {
+    const rad = CFG.range * r * scale;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI*2);
+    ctx.strokeStyle = r === 1.0 ? '#245070' : '#111F2C';
+    ctx.lineWidth = r === 1.0 ? 1.5 : 0.5;
+    ctx.setLineDash([4,4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if(r <= 1.0) {
+      ctx.fillStyle = '#4A6A7A';
+      ctx.font = '9px Share Tech Mono';
+      ctx.fillText((CFG.range * r).toFixed(0) + 'm', cx + rad + 4, cy - 4);
+    }
+  });
+
+  // ─── PROBABILITY ELLIPSE (target uncertainty) ──
+  const flightTime = CFG.range / 800;
+  const sigmaPos = Math.sqrt(0.25 + 2.25*flightTime*flightTime + (CFG.targetAccel*CFG.targetAccel/3)*flightTime*flightTime);
+  const sigPx = sigmaPos * scale;
+
+  if(!isNaN(STATE.targetX)) {
+    const tx = wx(STATE.targetX), ty = wy(STATE.targetY);
+
+    // Draw PDF ellipse
+    const grad = ctx.createRadialGradient(tx, ty, 0, tx, ty, sigPx * 2.5);
+    grad.addColorStop(0, 'rgba(0,255,136,0.06)');
+    grad.addColorStop(0.5, 'rgba(0,255,136,0.03)');
+    grad.addColorStop(1, 'rgba(0,255,136,0)');
+    ctx.beginPath();
+    ctx.arc(tx, ty, sigPx * 2.5, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // 1σ ellipse
+    ctx.beginPath();
+    ctx.arc(tx, ty, sigPx, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(0,255,136,0.3)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3,3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 2σ ellipse
+    ctx.beginPath();
+    ctx.arc(tx, ty, sigPx*2, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(0,255,136,0.15)';
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([2,4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // ─── TARGET TRAIL ───
+  if(STATE.targetTrail.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(wx(STATE.targetTrail[0].x), wy(STATE.targetTrail[0].y));
+    for(let i=1; i<STATE.targetTrail.length; i++) {
+      ctx.lineTo(wx(STATE.targetTrail[i].x), wy(STATE.targetTrail[i].y));
+    }
+    ctx.strokeStyle = 'rgba(255,184,0,0.2)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // ─── FIRED SHOTS ───
+  STATE.firedShots.forEach(s => {
+    const age = SIM.t - s.t;
+    const alpha = Math.max(0, 1 - age/5);
+    ctx.beginPath();
+    ctx.arc(wx(s.x), wy(s.y), 3, 0, Math.PI*2);
+    ctx.fillStyle = s.hit ? `rgba(255,184,0,${alpha})` : `rgba(255,59,59,${alpha*0.5})`;
+    ctx.fill();
+  });
+
+  // ─── IMPACT RIPPLES ───
+  STATE.impacts.forEach(imp => {
+    ctx.beginPath();
+    ctx.arc(wx(imp.x), wy(imp.y), imp.r, 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(255,184,0,${Math.max(0, 0.8 - imp.r/80)})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+
+  // ─── MULTI-SRL AIM POINTS ───
+  STATE.srlNodes.forEach((n, i) => {
+    if(!n.active) return;
+    const aimX = wx(STATE.kfX + n.aimOffsetX);
+    const aimY = wy(STATE.kfY + n.aimOffsetY);
+    const srlOriX = cx, srlOriY = cy;
+
+    // LOS line from origin to aim point
+    ctx.beginPath();
+    ctx.moveTo(srlOriX, srlOriY);
+    ctx.lineTo(aimX, aimY);
+    ctx.strokeStyle = n.gateOpen ? n.color + 'AA' : n.color + '33';
+    ctx.lineWidth = n.gateOpen ? 1.5 : 0.5;
+    ctx.setLineDash(n.gateOpen ? [] : [4,4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Aim reticle
+    const rs = n.gateOpen ? 8 : 5;
+    ctx.beginPath();
+    ctx.arc(aimX, aimY, rs, 0, Math.PI*2);
+    ctx.strokeStyle = n.color;
+    ctx.lineWidth = n.gateOpen ? 2 : 1;
+    ctx.stroke();
+    if(n.gateOpen) {
+      // Cross hair
+      ctx.beginPath();
+      ctx.moveTo(aimX-rs-3, aimY);
+      ctx.lineTo(aimX+rs+3, aimY);
+      ctx.moveTo(aimX, aimY-rs-3);
+      ctx.lineTo(aimX, aimY+rs+3);
+      ctx.strokeStyle = n.color;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // SRL label
+    ctx.fillStyle = n.color;
+    ctx.font = '8px Orbitron';
+    ctx.fillText(n.name, aimX + rs + 3, aimY + 3);
+  });
+
+  // ─── KALMAN PREDICTION ───
+  const kx = wx(STATE.kfX), ky = wy(STATE.kfY);
+  ctx.beginPath();
+  ctx.arc(kx, ky, 6, 0, Math.PI*2);
+  ctx.strokeStyle = '#00D4FF';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Prediction vector
+  const predT = CFG.range/800; // flight time
+  const predX = wx(STATE.kfX + STATE.kfVx*predT);
+  const predY = wy(STATE.kfY + STATE.kfVy*predT);
+  ctx.beginPath();
+  ctx.moveTo(kx, ky);
+  ctx.lineTo(predX, predY);
+  ctx.strokeStyle = '#00D4FF66';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3,3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ─── TARGET ───
+  const tx = wx(STATE.targetX), ty = wy(STATE.targetY);
+  ctx.beginPath();
+  ctx.arc(tx, ty, 7, 0, Math.PI*2);
+  ctx.fillStyle = '#FFB800';
+  ctx.fill();
+  ctx.strokeStyle = '#FFB800';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Velocity vector
+  const vScale = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(tx + STATE.targetVx*scale*vScale, ty - STATE.targetVy*scale*vScale);
+  ctx.strokeStyle = 'rgba(255,184,0,0.6)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // ─── PLATFORM ORIGIN ───
+  // Base disturbance visualization
+  const bx = cx + STATE.baseAz * scale * 0.1;
+  const by = cy - STATE.baseEl * scale * 0.1;
+  ctx.beginPath();
+  ctx.arc(bx, by, 8, 0, Math.PI*2);
+  ctx.strokeStyle = STATE.gateOpen ? '#00FF88' : '#4A6A7A';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Inner dot
+  ctx.beginPath();
+  ctx.arc(cx, cy, 3, 0, Math.PI*2);
+  ctx.fillStyle = '#00FF88';
+  ctx.fill();
+
+  // ─── PROBABILITY BRANCHING VECTORS ───
+  if(CFG.probBranch && CFG.nSRL >= 2 && !isNaN(STATE.targetX)) {
+    const vlen = 80;
+    [[STATE.branchVec1, STATE.branchP1, '#00FF88'], [STATE.branchVec2, STATE.branchP2, '#0090FF']].forEach(([v,p,col]) => {
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + v.ax*vlen, ty - v.ay*vlen);
+      ctx.strokeStyle = col + '88';
+      ctx.lineWidth = p*8;
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.font = '9px Share Tech Mono';
+      ctx.fillText((p*100).toFixed(0)+'%', tx+v.ax*vlen+5, ty-v.ay*vlen);
+    });
+  }
+
+  // ─── GATE INDICATOR OVERLAY ───
+  if(STATE.gateOpen) {
+    ctx.strokeStyle = 'rgba(0,255,136,0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20, 0, Math.PI*2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(0,255,136,0.08)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // ─── INFO OVERLAYS ───
+  // Target info
+  ctx.fillStyle = '#FFB800';
+  ctx.font = '10px Share Tech Mono';
+  const tSpeed = Math.sqrt(STATE.targetVx*STATE.targetVx + STATE.targetVy*STATE.targetVy);
+  ctx.fillText(`TGT: ${tSpeed.toFixed(1)}m/s | ACCEL: ${(Math.sqrt(STATE.targetAx*STATE.targetAx+STATE.targetAy*STATE.targetAy)).toFixed(1)}m/s²`, 10, H-50);
+
+  ctx.fillStyle = '#00D4FF';
+  ctx.fillText(`KALMAN CONF: ${(STATE.kalmanConf*100).toFixed(0)}% | σ_pos: ${sigmaPos.toFixed(2)}m | FLIGHT T: ${(CFG.range/800*1000).toFixed(0)}ms`, 10, H-35);
+
+  ctx.fillStyle = STATE.gateOpen ? '#00FF88' : '#4A6A7A';
+  ctx.fillText(`GATE: ${STATE.gateOpen ? '███ OPEN ███' : 'CLOSED'} | Q: ${(STATE.gateQuality*100).toFixed(0)}% | FIRES: ${SIM.fireCount} | HITS: ${SIM.hitCount}`, 10, H-20);
+
+  ctx.fillStyle = '#4A6A7A';
+  ctx.font = '9px Share Tech Mono';
+  ctx.fillText(`T: ${SIM.t.toFixed(1)}s`, W-60, H-20);
+
+  // ─── LEGEND ───
+  drawLegend(ctx, W, H);
+}
+
+function drawLegend(ctx, W, H) {
+  const items = [
+    { color:'#FFB800', label:'Target' },
+    { color:'#00D4FF', label:'Kalman prediction' },
+    { color:'#00FF88', label:'SRL-1 aim' },
+    { color:'rgba(0,255,136,0.3)', label:'1σ uncertainty', dash:true },
+  ];
+  let x = W - 180, y = 14;
+  ctx.font = '9px Share Tech Mono';
+  items.forEach(it => {
+    ctx.fillStyle = it.color;
+    ctx.fillRect(x, y-7, 12, 8);
+    ctx.fillStyle = '#4A6A7A';
+    ctx.fillText(it.label, x+16, y);
+    y += 14;
+  });
+}
+
+// ─── ARM DIAGRAM ───
+function drawArmDiagram() {
+  const canvas = document.getElementById('arm-canvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#090F14';
+  ctx.fillRect(0,0,W,H);
+
+  const cx = 30, cy = H/2;
+  const L1 = 70, L2 = 55;
+  const j1ang = STATE.armAz * 0.5 + STATE.gimbalAz * 0.1 - 0.2;
+  const j2ang = j1ang + 0.6 + Math.sin(SIM.t*0.5)*0.1;
+  const j3ang = j2ang - 0.3 + STATE.gimbalAz*0.05;
+
+  const p0 = [cx, cy];
+  const p1 = [p0[0]+Math.cos(j1ang)*L1, p0[1]-Math.sin(j1ang)*L1];
+  const p2 = [p1[0]+Math.cos(j2ang)*L2, p1[1]-Math.sin(j2ang)*L2];
+  const p3 = [p2[0]+Math.cos(j3ang)*18, p2[1]-Math.sin(j3ang)*18];
+
+  // Links
+  const drawLink = (p, q, w, col) => {
+    ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q);
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
+  };
+
+  // Stage A mount
+  ctx.fillStyle = '#162535';
+  ctx.fillRect(cx-12, cy-14, 24, 28);
+  ctx.strokeStyle = '#245070';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(cx-12, cy-14, 24, 28);
+  ctx.fillStyle = '#4A6A7A'; ctx.font = '7px Share Tech Mono';
+  ctx.fillText('BASE', cx-10, cy+4);
+
+  drawLink(p0, p1, 8, '#162535');
+  drawLink(p0, p1, 6, '#1A3040');
+  drawLink(p0, p1, 2, '#245070');
+
+  drawLink(p1, p2, 7, '#162535');
+  drawLink(p1, p2, 5, '#1A3040');
+  drawLink(p1, p2, 1.5, '#2E75B6');
+
+  // Joint circles
+  [[p0,'#245070',5],[p1,'#00994D',5],[p2,'#00994D',5],[p3,'#00FF88',7]].forEach(([p,c,r]) => {
+    ctx.beginPath(); ctx.arc(...p, r, 0, Math.PI*2);
+    ctx.fillStyle = c; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.5; ctx.stroke();
+  });
+
+  // Gimbal at p2
+  ctx.beginPath();
+  ctx.arc(p2[0], p2[1], 12, 0, Math.PI*2);
+  ctx.strokeStyle = '#00994D'; ctx.lineWidth = 2; ctx.stroke();
+
+  // End effector
+  ctx.beginPath();
+  ctx.arc(p3[0], p3[1], 8, 0, Math.PI*2);
+  ctx.strokeStyle = '#00FF88'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#003322'; ctx.fill();
+  ctx.beginPath();
+  ctx.arc(p3[0], p3[1], 3, 0, Math.PI*2);
+  ctx.fillStyle = '#00FF88'; ctx.fill();
+
+  // FSM indicator
+  if(CFG.fsmEnabled) {
+    ctx.beginPath();
+    ctx.arc(p3[0], p3[1], 13, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(0,255,136,0.3)'; ctx.lineWidth = 1;
+    ctx.setLineDash([2,2]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#00FF88'; ctx.font = '7px Share Tech Mono';
+    ctx.fillText('FSM', p3[0]+10, p3[1]+3);
+  }
+
+  // Labels
+  ctx.fillStyle = '#4A6A7A'; ctx.font = '7px Share Tech Mono';
+  ctx.fillText('J1', p0[0]+5, p0[1]-8);
+  ctx.fillText('J2', p1[0]+5, p1[1]-8);
+  ctx.fillText('GBL', p2[0]-18, p2[1]-14);
+
+  // Stage labels on right
+  ctx.fillStyle = '#00994D';
+  ctx.fillText('A', W-30, cy-20);
+  ctx.fillText('B', W-30, cy-6);
+  ctx.fillText('C', W-30, cy+8);
+  if(CFG.fsmEnabled) { ctx.fillStyle = '#00FF88'; ctx.fillText('D', W-30, cy+22); }
+}
+
+// ─── EVENT LOG ───
+const logEntries = [];
+function addLog(type, msg) {
+  const time = SIM.t.toFixed(1);
+  logEntries.unshift({ time, type, msg });
+  if(logEntries.length > 30) logEntries.pop();
+
+  const el = document.getElementById('event-log');
+  el.innerHTML = logEntries.map(e => `
+    <div class="log-entry">
+      <span class="log-time">${e.time}s</span>
+      <span class="log-msg ${e.type}">${e.msg}</span>
+    </div>
+  `).join('');
+}
+
+// ─── MAIN LOOP ───
+function mainLoop() {
+  if(!SIM.running) return;
+
+  // Run multiple physics steps per frame
+  const stepsPerFrame = 2;
+  for(let i=0; i<stepsPerFrame; i++) {
+    simStep();
+  }
+
+  drawMain();
+  drawArmDiagram();
+
+  SIM.rafId = requestAnimationFrame(mainLoop);
+}
+
+function toggleRun() {
+  SIM.running = !SIM.running;
+  const btn = document.getElementById('btn-run');
+  if(SIM.running) {
+    btn.textContent = '■ PAUSE';
+    btn.classList.add('running');
+    document.getElementById('sys-status').textContent = 'SIMULATION RUNNING';
+    document.getElementById('sys-status').className = 'status-pill active';
+    addLog('track', 'SIMULATION STARTED');
+    mainLoop();
+  } else {
+    btn.textContent = '▶ RUN SIMULATION';
+    btn.classList.remove('running');
+    document.getElementById('sys-status').textContent = 'PAUSED';
+    document.getElementById('sys-status').className = 'status-pill warn';
+    if(SIM.rafId) cancelAnimationFrame(SIM.rafId);
+  }
+}
+
+// ─── STARTUP ───
+window.addEventListener('load', () => {
+  init();
+  // Draw initial static frame
+  drawMain();
+  drawArmDiagram();
+});
+</script>
+</body>
+</html>
